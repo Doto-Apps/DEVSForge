@@ -2,6 +2,7 @@ import {
 	Bot,
 	CheckCircle2,
 	Loader2,
+	Monitor,
 	Rocket,
 	Settings2,
 	Sparkles,
@@ -9,6 +10,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { components } from "@/api/v1";
+import { WebAppDashboard } from "@/components/custom/webapp/WebAppDashboard";
 import NavHeader from "@/components/nav/nav-header";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -77,13 +79,11 @@ export function WebAppBuilder() {
 	const [isPublic, setIsPublic] = useState(false);
 	const [contract, setContract] = useState<WebAppContract | null>(null);
 	const [uiSchema, setUISchema] = useState<WebAppUISchema | null>(null);
+	const [preview, setPreview] = useState(false);
 
 	useEffect(() => {
 		if (!model?.name) return;
 		setName((current) => (current ? current : `${model.name} WebApp`));
-		setDescription((current) =>
-			current ? current : `Deployable runtime UI for ${model.name}.`,
-		);
 	}, [model?.name]);
 
 	const isReadyForSave = Boolean(
@@ -152,6 +152,7 @@ export function WebAppBuilder() {
 			description: "AI updates were validated against the model contract.",
 			title: "Schema refined",
 		});
+		setPreview(true);
 	};
 
 	const handleSaveDeployment = async () => {
@@ -214,7 +215,47 @@ export function WebAppBuilder() {
 				showNavActions={false}
 			/>
 
-			<div className="flex-1 overflow-auto p-6">
+			<div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-6 py-3">
+				<div className="flex gap-2">
+					<Button
+						aria-pressed={!preview}
+						onClick={() => setPreview(false)}
+						size="sm"
+						variant={!preview ? "secondary" : "ghost"}
+					>
+						<Settings2 size={16} /> Configure
+					</Button>
+					<Button
+						aria-pressed={preview}
+						disabled={!isReadyForSave}
+						onClick={() => setPreview(true)}
+						size="sm"
+						variant={preview ? "secondary" : "ghost"}
+					>
+						<Monitor size={16} /> Preview dashboard
+					</Button>
+				</div>
+				{preview && (
+					<Button disabled={isLoading} onClick={handleSaveDeployment} size="sm">
+						<Rocket size={16} /> Save deployment
+					</Button>
+				)}
+			</div>
+			{preview && contract && uiSchema && (
+				<div className="min-h-0 flex-1 overflow-auto">
+					{error && <Alert variant="destructive">{error}</Alert>}
+					<WebAppDashboard
+						contract={contract}
+						description={description}
+						key={modelId}
+						modelId={modelId}
+						name={name}
+						schema={uiSchema}
+						visibility="Preview"
+					/>
+				</div>
+			)}
+			<div className="flex-1 overflow-auto p-6" hidden={preview}>
 				<div className="mx-auto grid w-full max-w-7xl gap-6 xl:grid-cols-[1.15fr_0.85fr]">
 					<div className="space-y-6">
 						<Card>
@@ -268,7 +309,7 @@ export function WebAppBuilder() {
 										className="min-h-28"
 										id="webapp-prompt"
 										onChange={(event) => setPrompt(event.target.value)}
-										placeholder="Example: make a compact operator dashboard with direct language and strong emphasis on output signals."
+										placeholder="Example: use an ocean theme, make a light pulse on each admitted output, and count admissions beside the timeline."
 										value={prompt}
 									/>
 								</div>

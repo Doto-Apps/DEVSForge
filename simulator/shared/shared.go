@@ -51,8 +51,15 @@ type RunnableModel struct {
 }
 
 type RunnableManifest struct {
-	Models       []*RunnableModel `json:"models"`
-	Count        int              `json:"count"`
-	SimulationID string           `json:"simulationId"`
-	MaxTime      float64          `json:"maxTime,omitempty"` // 0 = no limit
+	Models        []*RunnableModel       `json:"models"`
+	Count         int                    `json:"count"`
+	SimulationID  string                 `json:"simulationId"`
+	MaxTime       float64                `json:"maxTime,omitempty"` // 0 = no limit
+	OutputSources []RunnableOutputSource `json:"outputSources,omitempty"`
+}
+
+// RunnableOutputSource links an exposed output to the runner that emits it.
+type RunnableOutputSource struct {
+	PortID string    `json:"portId"`
+	Source ModelLink `json:"source"`
 }

@@ -4,9 +4,12 @@ import (
 	jsonModel "devsforge/json"
 	"devsforge/model"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 )
+
+var webAppValuePath = regexp.MustCompile(`^[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+){0,7}$`)
 
 func BuildWebAppContract(models []model.Model, rootID string) (jsonModel.WebAppContract, error) {
 	rootModel := getModelWithId(models, rootID)
@@ -188,17 +191,28 @@ func BuildWebAppSkeleton(contract jsonModel.WebAppContract, _ string) jsonModel.
 	sections = append(sections, jsonModel.WebAppUISection{
 		ID:                   "run",
 		Kind:                 jsonModel.WebAppUISectionKindRun,
-		Title:                "Run",
-		Description:          "Start the simulation and inspect runtime events.",
+		Title:                "Simulation timeline",
+		Description:          "",
 		ParameterBindingKeys: []string{},
 		PortBindingKeys:      []string{},
 	})
 
+	widgets := make([]jsonModel.WebAppWidget, 0)
+	for index, binding := range contract.OutputPortBindings {
+		if index == 4 {
+			break
+		}
+		widgets = append(widgets, jsonModel.WebAppWidget{
+			ID: fmt.Sprintf("output-%d", index+1), Title: binding.Name, Kind: "value", BindingKey: binding.BindingKey,
+		})
+	}
+
 	return jsonModel.WebAppUISchema{
-		Version:        1,
+		Version:        2,
 		Layout:         layout,
 		RunButtonLabel: runButtonLabel,
 		Sections:       sections,
+		Presentation:   &jsonModel.WebAppPresentation{Theme: "ocean", Widgets: widgets},
 	}
 }
 
@@ -322,6 +336,44 @@ func ValidateWebAppUISchemaAgainstContract(schema jsonModel.WebAppUISchema, cont
 		return fmt.Errorf("ui schema must include all output port bindings")
 	}
 
+	if schema.Presentation == nil {
+		return nil
+	}
+	return validateWebAppPresentation(*schema.Presentation, requiredOutputPortKeys)
+}
+
+func validateWebAppPresentation(presentation jsonModel.WebAppPresentation, outputKeys map[string]struct{}) error {
+	switch presentation.Theme {
+	case "ocean", "graphite", "ember":
+	default:
+		return fmt.Errorf("unknown dashboard theme %q", presentation.Theme)
+	}
+	if len(presentation.Widgets) > 12 || len(presentation.Headline) > 200 {
+		return fmt.Errorf("dashboard supports up to 12 widgets and a headline of up to 200 bytes")
+	}
+
+	seen := make(map[string]struct{}, len(presentation.Widgets))
+	for _, widget := range presentation.Widgets {
+		if widget.ID == "" || strings.TrimSpace(widget.ID) != widget.ID || strings.TrimSpace(widget.Title) == "" ||
+			len(widget.ID) > 300 || len(widget.Unit) > 30 || len(widget.ActiveValue) > 120 {
+			return fmt.Errorf("invalid dashboard widget id, title or label")
+		}
+		if _, exists := seen[widget.ID]; exists {
+			return fmt.Errorf("duplicate dashboard widget id %q", widget.ID)
+		}
+		seen[widget.ID] = struct{}{}
+		if _, exists := outputKeys[widget.BindingKey]; !exists {
+			return fmt.Errorf("widget %q must reference a contract output port", widget.ID)
+		}
+		switch widget.Kind {
+		case "value", "status-light", "event-count":
+		default:
+			return fmt.Errorf("widget %q has unknown kind %q", widget.ID, widget.Kind)
+		}
+		if len(widget.ValuePath) > 200 || (widget.ValuePath != "" && !webAppValuePath.MatchString(widget.ValuePath)) {
+			return fmt.Errorf("widget %q has an invalid valuePath", widget.ID)
+		}
+	}
 	return nil
 }
 

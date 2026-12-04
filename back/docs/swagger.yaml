@@ -598,10 +598,23 @@ definitions:
       portId:
         type: string
     type: object
+  json.WebAppPresentation:
+    properties:
+      headline:
+        type: string
+      theme:
+        type: string
+      widgets:
+        items:
+          $ref: '#/definitions/json.WebAppWidget'
+        type: array
+    type: object
   json.WebAppUISchema:
     properties:
       layout:
         type: string
+      presentation:
+        $ref: '#/definitions/json.WebAppPresentation'
       runButtonLabel:
         type: string
       sections:
@@ -644,6 +657,23 @@ definitions:
     - WebAppUISectionKindOutputs
     - WebAppUISectionKindRun
     - WebAppUISectionKindCustom
+  json.WebAppWidget:
+    properties:
+      activeValue:
+        type: string
+      bindingKey:
+        type: string
+      id:
+        type: string
+      kind:
+        type: string
+      title:
+        type: string
+      unit:
+        type: string
+      valuePath:
+        type: string
+    type: object
   model.Library:
     properties:
       createdAt:
@@ -1646,6 +1676,10 @@ definitions:
         items:
           $ref: '#/definitions/shared.RunnableModel'
         type: array
+      outputSources:
+        items:
+          $ref: '#/definitions/shared.RunnableOutputSource'
+        type: array
       simulationId:
         type: string
     type: object
@@ -1718,6 +1752,13 @@ definitions:
     - id
     - name
     - type
+    type: object
+  shared.RunnableOutputSource:
+    properties:
+      portId:
+        type: string
+      source:
+        $ref: '#/definitions/shared.ModelLink'
     type: object
 host: localhost:3000
 info:

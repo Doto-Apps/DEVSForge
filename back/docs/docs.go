@@ -3657,11 +3657,31 @@ const docTemplate = `{
                 }
             }
         },
+        "json.WebAppPresentation": {
+            "type": "object",
+            "properties": {
+                "headline": {
+                    "type": "string"
+                },
+                "theme": {
+                    "type": "string"
+                },
+                "widgets": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/json.WebAppWidget"
+                    }
+                }
+            }
+        },
         "json.WebAppUISchema": {
             "type": "object",
             "properties": {
                 "layout": {
                     "type": "string"
+                },
+                "presentation": {
+                    "$ref": "#/definitions/json.WebAppPresentation"
                 },
                 "runButtonLabel": {
                     "type": "string"
@@ -3722,6 +3742,32 @@ const docTemplate = `{
                 "WebAppUISectionKindRun",
                 "WebAppUISectionKindCustom"
             ]
+        },
+        "json.WebAppWidget": {
+            "type": "object",
+            "properties": {
+                "activeValue": {
+                    "type": "string"
+                },
+                "bindingKey": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "unit": {
+                    "type": "string"
+                },
+                "valuePath": {
+                    "type": "string"
+                }
+            }
         },
         "model.Library": {
             "type": "object",
@@ -5208,6 +5254,12 @@ const docTemplate = `{
                         "$ref": "#/definitions/shared.RunnableModel"
                     }
                 },
+                "outputSources": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shared.RunnableOutputSource"
+                    }
+                },
                 "simulationId": {
                     "type": "string"
                 }
@@ -5312,6 +5364,17 @@ const docTemplate = `{
                 },
                 "type": {
                     "$ref": "#/definitions/devsforge-shared_enum.ModelPortDirection"
+                }
+            }
+        },
+        "shared.RunnableOutputSource": {
+            "type": "object",
+            "properties": {
+                "portId": {
+                    "type": "string"
+                },
+                "source": {
+                    "$ref": "#/definitions/shared.ModelLink"
                 }
             }
         }

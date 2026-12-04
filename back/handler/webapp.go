@@ -3,7 +3,6 @@ package handler
 import (
 	"context"
 	"devsforge/database"
-	jsonModel "devsforge/json"
 	"devsforge/lib"
 	"devsforge/middleware"
 	"devsforge/model"
@@ -197,11 +196,8 @@ Return only JSON following the provided schema.
 	if err := lib.ValidateWebAppUISchemaAgainstContract(generationResponse.UISchema, contract); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "AI returned invalid ui schema: " + err.Error()})
 	}
-	if webAppSchemasEquivalent(baseSchema, generationResponse.UISchema) {
-		generationResponse.UISchema = applyDeterministicWebAppRefinement(baseSchema, userPrompt)
-		if err := lib.ValidateWebAppUISchemaAgainstContract(generationResponse.UISchema, contract); err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "fallback refinement failed: " + err.Error()})
-		}
+	if generationResponse.UISchema.Presentation == nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "AI returned no dashboard presentation"})
 	}
 
 	return c.JSON(response.WebAppSkeletonResponse{
@@ -502,58 +498,4 @@ func slugify(value string) string {
 	slug := webAppSlugSanitizer.ReplaceAllString(trimmed, "-")
 	slug = strings.Trim(slug, "-")
 	return slug
-}
-
-func webAppSchemasEquivalent(a jsonModel.WebAppUISchema, b jsonModel.WebAppUISchema) bool {
-	aj, err := json.Marshal(a)
-	if err != nil {
-		return false
-	}
-	bj, err := json.Marshal(b)
-	if err != nil {
-		return false
-	}
-	return string(aj) == string(bj)
-}
-
-func applyDeterministicWebAppRefinement(
-	base jsonModel.WebAppUISchema,
-	userPrompt string,
-) jsonModel.WebAppUISchema {
-	refined := base
-	trimmedPrompt := strings.TrimSpace(userPrompt)
-	if len(trimmedPrompt) > 80 {
-		trimmedPrompt = trimmedPrompt[:80]
-	}
-
-	if refined.Layout == "two-column" {
-		refined.Layout = "single-column"
-	} else if strings.TrimSpace(refined.Layout) == "" {
-		refined.Layout = "single-column"
-	}
-
-	if strings.TrimSpace(refined.RunButtonLabel) == "" ||
-		strings.EqualFold(strings.TrimSpace(refined.RunButtonLabel), "run simulation") {
-		refined.RunButtonLabel = "Run experiment"
-	} else {
-		refined.RunButtonLabel = refined.RunButtonLabel + " now"
-	}
-
-	for i := range refined.Sections {
-		section := refined.Sections[i]
-		if strings.TrimSpace(section.Description) == "" {
-			if trimmedPrompt != "" {
-				section.Description = "Refined from prompt: " + trimmedPrompt
-			} else {
-				section.Description = "Refined runtime section."
-			}
-		}
-		if section.Kind == jsonModel.WebAppUISectionKindRun &&
-			!strings.Contains(strings.ToLower(section.Title), "refined") {
-			section.Title = strings.TrimSpace(section.Title + " (refined)")
-		}
-		refined.Sections[i] = section
-	}
-
-	return refined
 }

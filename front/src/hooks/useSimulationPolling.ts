@@ -13,7 +13,7 @@ const extractErrorReportMessage = (
 	event: SimulationEventResponse,
 ): string | null => {
 	const { message } = event;
-	if (message.messageType !== "ErrorReport") return null;
+	if (message?.messageType !== "ErrorReport") return null;
 
 	if (
 		message.payload.severity === "warning" ||
@@ -81,10 +81,13 @@ export const useSimulationPolling = (
 
 	const simulationIdRef = useRef<string | null>(null);
 	const intervalRef = useRef<NodeJS.Timeout | null>(null);
+	const requestRef = useRef<AbortController | null>(null);
 	const lastEventCountRef = useRef(0);
 	const previousStatusRef = useRef<SimulationResponse["status"] | null>(null);
 
 	const stopPolling = useCallback(() => {
+		requestRef.current?.abort();
+		requestRef.current = null;
 		if (intervalRef.current) {
 			clearInterval(intervalRef.current);
 			intervalRef.current = null;
@@ -93,8 +96,10 @@ export const useSimulationPolling = (
 	}, []);
 
 	const fetchEvents = useCallback(async () => {
-		if (!simulationIdRef.current) return;
+		if (!simulationIdRef.current || requestRef.current) return;
 
+		const request = new AbortController();
+		requestRef.current = request;
 		try {
 			const response = await fetch(
 				`${API_BASE_URL}/simulation/${simulationIdRef.current}/events?offset=${lastEventCountRef.current}`,
@@ -102,6 +107,7 @@ export const useSimulationPolling = (
 					headers: {
 						Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
 					},
+					signal: request.signal,
 				},
 			);
 
@@ -110,6 +116,9 @@ export const useSimulationPolling = (
 			}
 
 			const data = (await response.json()) as SimulationEventsResponse;
+			if (request.signal.aborted) return;
+			const newEvents = data.events ?? [];
+			const pageEnd = lastEventCountRef.current + newEvents.length;
 
 			// Update simulation status
 			if (data.simulation) {
@@ -121,10 +130,11 @@ export const useSimulationPolling = (
 					onStatusChange?.(data.simulation.status);
 				}
 
-				// Stop polling if simulation is done
+				// A completed run can still have more recorded pages to load.
 				if (
-					data.simulation.status === "completed" ||
-					data.simulation.status === "failed"
+					(data.simulation.status === "completed" ||
+						data.simulation.status === "failed") &&
+					pageEnd >= (data.total ?? pageEnd)
 				) {
 					if (
 						data.simulation.status === "failed" &&
@@ -137,14 +147,13 @@ export const useSimulationPolling = (
 			}
 
 			// Add new events
-			const newEvents = data.events;
-			if (newEvents && newEvents.length > 0) {
+			if (newEvents.length > 0) {
 				setEvents((prev) =>
 					[...prev, ...newEvents].sort(({ createdAt: a }, { createdAt: b }) =>
 						b && a ? a.localeCompare(b) : 0,
 					),
 				);
-				lastEventCountRef.current += newEvents.length;
+				lastEventCountRef.current = pageEnd;
 				onEvents?.(newEvents);
 
 				const blockingError = newEvents
@@ -166,15 +175,19 @@ export const useSimulationPolling = (
 				}
 			}
 		} catch (err) {
+			if (request.signal.aborted) return;
 			const errorMessage =
 				err instanceof Error ? err.message : "An error occurred";
 			setError(errorMessage);
+		} finally {
+			if (requestRef.current === request) requestRef.current = null;
 		}
 	}, [onEvents, onStatusChange, stopPolling]);
 
 	const startPolling = useCallback(
 		(simulationId: string) => {
 			// Reset state
+			stopPolling();
 			simulationIdRef.current = simulationId;
 			lastEventCountRef.current = 0;
 			previousStatusRef.current = null;
@@ -188,10 +201,12 @@ export const useSimulationPolling = (
 			// Fetch immediately
 			fetchEvents();
 		},
-		[fetchEvents, interval],
+		[fetchEvents, interval, stopPolling],
 	);
 
 	const clearEvents = useCallback(() => {
+		requestRef.current?.abort();
+		requestRef.current = null;
 		setEvents([]);
 		lastEventCountRef.current = 0;
 	}, []);
@@ -199,6 +214,7 @@ export const useSimulationPolling = (
 	// Cleanup on unmount
 	useEffect(() => {
 		return () => {
+			requestRef.current?.abort();
 			if (intervalRef.current) {
 				clearInterval(intervalRef.current);
 			}

@@ -11,6 +11,18 @@ type CreateWebAppDeploymentRequest =
 type WebAppDeploymentResponse =
 	components["schemas"]["response.WebAppDeploymentResponse"];
 
+function apiErrorMessage(error: unknown, fallback: string): string {
+	if (
+		error &&
+		typeof error === "object" &&
+		"error" in error &&
+		typeof error.error === "string"
+	) {
+		return error.error;
+	}
+	return fallback;
+}
+
 type UseWebAppGeneratorResult = {
 	isLoading: boolean;
 	error: string | null;
@@ -45,7 +57,9 @@ export const useWebAppGenerator = (): UseWebAppGeneratorResult => {
 			);
 
 			if (apiError || !data) {
-				throw new Error("Failed to generate skeleton");
+				throw new Error(
+					apiErrorMessage(apiError, "Failed to generate skeleton"),
+				);
 			}
 
 			return data;
@@ -69,7 +83,9 @@ export const useWebAppGenerator = (): UseWebAppGeneratorResult => {
 			});
 
 			if (apiError || !data) {
-				throw new Error("Failed to refine WebApp schema");
+				throw new Error(
+					apiErrorMessage(apiError, "Failed to refine WebApp schema"),
+				);
 			}
 
 			return data;
@@ -96,7 +112,9 @@ export const useWebAppGenerator = (): UseWebAppGeneratorResult => {
 			);
 
 			if (apiError || !data) {
-				throw new Error("Failed to create WebApp deployment");
+				throw new Error(
+					apiErrorMessage(apiError, "Failed to create WebApp deployment"),
+				);
 			}
 
 			return data;

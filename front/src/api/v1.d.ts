@@ -3890,8 +3890,14 @@ export interface components {
 			name?: string;
 			portId?: string;
 		};
+		"json.WebAppPresentation": {
+			headline?: string;
+			theme?: string;
+			widgets?: components["schemas"]["json.WebAppWidget"][];
+		};
 		"json.WebAppUISchema": {
 			layout?: string;
+			presentation?: components["schemas"]["json.WebAppPresentation"];
 			runButtonLabel?: string;
 			sections?: components["schemas"]["json.WebAppUISection"][];
 			version?: number;
@@ -3911,6 +3917,15 @@ export interface components {
 			| "outputs"
 			| "run"
 			| "custom";
+		"json.WebAppWidget": {
+			activeValue?: string;
+			bindingKey?: string;
+			id?: string;
+			kind?: string;
+			title?: string;
+			unit?: string;
+			valuePath?: string;
+		};
 		"model.Library": {
 			createdAt?: string;
 			deletedAt?: string;
@@ -4342,6 +4357,7 @@ export interface components {
 			/** @description 0 = no limit */
 			maxTime?: number;
 			models?: components["schemas"]["shared.RunnableModel"][];
+			outputSources?: components["schemas"]["shared.RunnableOutputSource"][];
 			simulationId?: string;
 		};
 		"shared.RunnableModel": {
@@ -4369,6 +4385,10 @@ export interface components {
 			id: string;
 			name: string;
 			type: components["schemas"]["devsforge-shared_enum.ModelPortDirection"];
+		};
+		"shared.RunnableOutputSource": {
+			portId?: string;
+			source?: components["schemas"]["shared.ModelLink"];
 		};
 	};
 }

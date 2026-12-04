@@ -50,8 +50,25 @@ type WebAppUISection struct {
 }
 
 type WebAppUISchema struct {
-	Version        int               `json:"version"`
-	Layout         string            `json:"layout"`
-	RunButtonLabel string            `json:"runButtonLabel"`
-	Sections       []WebAppUISection `json:"sections"`
+	Version        int                 `json:"version"`
+	Layout         string              `json:"layout"`
+	RunButtonLabel string              `json:"runButtonLabel"`
+	Sections       []WebAppUISection   `json:"sections"`
+	Presentation   *WebAppPresentation `json:"presentation"`
+}
+
+type WebAppPresentation struct {
+	Headline string         `json:"headline"`
+	Theme    string         `json:"theme" jsonschema:"enum=ocean,enum=graphite,enum=ember"`
+	Widgets  []WebAppWidget `json:"widgets"`
+}
+
+type WebAppWidget struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Kind        string `json:"kind" jsonschema:"enum=value,enum=status-light,enum=event-count"`
+	BindingKey  string `json:"bindingKey"`
+	ValuePath   string `json:"valuePath"`
+	ActiveValue string `json:"activeValue"`
+	Unit        string `json:"unit"`
 }

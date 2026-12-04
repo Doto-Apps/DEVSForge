@@ -69,8 +69,10 @@ func ModelToManifest(
 
 	// Step 1: Collect all atomic instances with their paths
 	atomicNodes := collectFlattenedAtomics(rootModel, modelMap, []string{}, nil)
+	pathToAtomic := make(map[string]*flatNode, len(atomicNodes))
 	for _, node := range atomicNodes {
 		node.instanceID = buildCanonicalInstanceID(rootID, node)
+		pathToAtomic[pathToString(node.path)] = node
 	}
 
 	// Step 1.5: Apply optional runtime parameter overrides
@@ -79,14 +81,15 @@ func ModelToManifest(
 	}
 
 	// Step 2: Resolve all connections to direct atomic-to-atomic
-	flatConnections := resolveFlattenedConnections(rootModel, modelMap, []string{}, atomicNodes)
+	flatConnections := processModelConnections(rootModel, modelMap, nil, pathToAtomic)
 
 	// Step 3: Build the manifest
 	manifest := &shared.RunnableManifest{
-		SimulationID: simulationID,
-		MaxTime:      maxTime,
-		Models:       make([]*shared.RunnableModel, 0, len(atomicNodes)),
-		Count:        1,
+		SimulationID:  simulationID,
+		MaxTime:       maxTime,
+		Models:        make([]*shared.RunnableModel, 0, len(atomicNodes)),
+		Count:         1,
+		OutputSources: resolveRootOutputSources(rootModel, modelMap, pathToAtomic),
 	}
 
 	for _, node := range atomicNodes {
@@ -242,23 +245,6 @@ type flatConnection struct {
 	toPort         string
 }
 
-// resolveFlattenedConnections resolves all connections through the hierarchy
-func resolveFlattenedConnections(rootModel *model.Model, modelMap map[string]*model.Model, rootPath []string, atomicNodes []*flatNode) []flatConnection {
-	result := make([]flatConnection, 0)
-
-	// Build a map of path -> atomic node for quick lookup
-	pathToAtomic := make(map[string]*flatNode)
-	for _, node := range atomicNodes {
-		pathKey := pathToString(node.path)
-		pathToAtomic[pathKey] = node
-	}
-
-	// Process all connections starting from root
-	result = append(result, processModelConnections(rootModel, modelMap, rootPath, pathToAtomic)...)
-
-	return result
-}
-
 // processModelConnections processes connections in a model and its children recursively
 func processModelConnections(m *model.Model, modelMap map[string]*model.Model, currentPath []string, pathToAtomic map[string]*flatNode) []flatConnection {
 	result := make([]flatConnection, 0)
@@ -397,6 +383,38 @@ func traceInputPortDestinations(coupled *model.Model, inputPort string, modelMap
 	}
 
 	return result
+}
+
+func resolveRootOutputSources(root *model.Model, models map[string]*model.Model, atomics map[string]*flatNode) []shared.RunnableOutputSource {
+	var sources []shared.RunnableOutputSource
+	seen := make(map[shared.RunnableOutputSource]struct{})
+	for _, port := range root.Ports {
+		if port.Type != "out" {
+			continue
+		}
+		id := strings.TrimSpace(port.ID)
+		if id == "" {
+			id = strings.TrimSpace(port.Name)
+		}
+
+		var endpoints []resolvedEndpoint
+		if atomic := atomics[""]; atomic != nil {
+			endpoints = []resolvedEndpoint{{instanceID: atomic.instanceID, port: normalizePortIdentifier(root, id)}}
+		} else {
+			endpoints = traceOutputPortSources(root, id, models, nil, atomics)
+		}
+		for _, endpoint := range endpoints {
+			source := shared.RunnableOutputSource{
+				PortID: id,
+				Source: shared.ModelLink{ID: endpoint.instanceID, Port: endpoint.port},
+			}
+			if _, duplicate := seen[source]; !duplicate {
+				seen[source] = struct{}{}
+				sources = append(sources, source)
+			}
+		}
+	}
+	return sources
 }
 
 // ============================================================================
