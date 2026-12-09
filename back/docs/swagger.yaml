@@ -485,12 +485,6 @@ definitions:
         items:
           $ref: '#/definitions/model.Model'
         type: array
-      password:
-        maxLength: 50
-        minLength: 6
-        type: string
-      refresh_token:
-        type: string
       updatedAt:
         type: string
       username:
@@ -499,7 +493,6 @@ definitions:
         type: string
     required:
     - email
-    - password
     - username
     type: object
   request.AssistedExperimentalFrameConnection:
@@ -614,6 +607,13 @@ definitions:
     required:
     - targetModelId
     type: object
+  request.ForgotPasswordRequest:
+    properties:
+      email:
+        type: string
+    required:
+    - email
+    type: object
   request.GenerateDiagramRequest:
     properties:
       diagramName:
@@ -704,6 +704,16 @@ definitions:
     required:
     - modelId
     - userPrompt
+    type: object
+  request.GitHubLoginRequest:
+    properties:
+      code:
+        type: string
+      codeVerifier:
+        type: string
+    required:
+    - code
+    - codeVerifier
     type: object
   request.LibraryPatchRequest:
     properties:
@@ -855,6 +865,18 @@ definitions:
     - password
     - username
     type: object
+  request.ResetPasswordRequest:
+    properties:
+      password:
+        maxLength: 50
+        minLength: 6
+        type: string
+      token:
+        type: string
+    required:
+    - password
+    - token
+    type: object
   request.SimulationModelOverrideRequest:
     properties:
       instanceModelId:
@@ -928,6 +950,16 @@ definitions:
         items:
           $ref: '#/definitions/response.AIProviderModelResponse'
         type: array
+    type: object
+  response.AuthOptionsResponse:
+    properties:
+      github:
+        type: boolean
+      passwordReset:
+        type: boolean
+    required:
+    - github
+    - passwordReset
     type: object
   response.Connection:
     properties:
@@ -1312,6 +1344,8 @@ definitions:
     properties:
       email:
         type: string
+      hasPassword:
+        type: boolean
       username:
         type: string
     required:
@@ -1619,6 +1653,104 @@ paths:
       summary: Generate a model
       tags:
       - AI
+  /auth/github:
+    get:
+      parameters:
+      - description: SHA-256 PKCE challenge
+        in: query
+        name: code_challenge
+        required: true
+        type: string
+      responses:
+        "302":
+          description: Found
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Start GitHub sign-in
+      tags:
+      - Auth
+  /auth/github/callback:
+    get:
+      parameters:
+      - description: OAuth state
+        in: query
+        name: state
+        required: true
+        type: string
+      - description: GitHub authorization code
+        in: query
+        name: code
+        type: string
+      responses:
+        "302":
+          description: Found
+      summary: Return to DEVSForge after GitHub authorization
+      tags:
+      - Auth
+  /auth/github/session:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: GitHub authorization code and PKCE verifier
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/request.GitHubLoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.LoginResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Unprocessable Entity
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+        "502":
+          description: Bad Gateway
+          schema:
+            additionalProperties: true
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Complete GitHub sign-in
+      tags:
+      - Auth
   /auth/login:
     post:
       consumes:
@@ -1714,6 +1846,81 @@ paths:
             additionalProperties: true
             type: object
       summary: Get current user
+      tags:
+      - Auth
+  /auth/options:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.AuthOptionsResponse'
+      summary: Get available authentication options
+      tags:
+      - Auth
+  /auth/password/forgot:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Account email
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/request.ForgotPasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "429":
+          description: Too Many Requests
+          schema:
+            additionalProperties: true
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Request a password reset email
+      tags:
+      - Auth
+  /auth/password/reset:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Reset token and new password
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/request.ResetPasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Reset a password using a single-use token
       tags:
       - Auth
   /auth/refresh:

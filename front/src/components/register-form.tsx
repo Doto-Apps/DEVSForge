@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { GitHubSignInButton } from "@/components/github-sign-in-button";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -139,6 +140,7 @@ export const RegisterForm = () => {
 						</Button>
 					</form>
 				</Form>
+				<GitHubSignInButton />
 			</CardContent>
 		</Card>
 	);

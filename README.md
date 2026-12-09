@@ -90,6 +90,15 @@ Access:
 - Backend: `http://localhost:3000`
 - Swagger: `http://localhost:3000/swagger/index.html`
 
+## GitHub sign-in and password reset
+
+Set `AUTH_FRONTEND_URL=https://devsforge.doto.ovh` in the backend environment for the hosted instance.
+
+- For GitHub sign-in, set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `GITHUB_CALLBACK_URL=https://api.devsforge.doto.ovh/auth/github/callback`. Register that callback URL in the GitHub OAuth App. The GitHub button appears on the sign-in and registration pages when all three settings and `AUTH_FRONTEND_URL` are configured. Email and password sign-in is available with the GitHub settings empty.
+- For password reset, set `RESEND_API_KEY` to a Resend Sending access key and `RESEND_FROM_EMAIL` to an address on its verified domain.
+
+The Docker Compose backend reads these variables from its `.env` file and applies the database migration at startup. For a local instance, set `AUTH_FRONTEND_URL` to the URL you use to open DEVSForge and register the callback for your local API in GitHub.
+
 ## Docker Images
 
 - Frontend: `ghcr.io/doto-apps/devsforge-frontend`

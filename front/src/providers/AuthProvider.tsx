@@ -1,4 +1,3 @@
-import createClient from "openapi-fetch";
 import {
 	createContext,
 	type ReactNode,
@@ -7,14 +6,18 @@ import {
 	useState,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import type { components, paths } from "@/api/v1";
+import { authClient as apiClient } from "@/api/auth";
+import type { components } from "@/api/v1";
 import { useToast } from "@/hooks/use-toast";
 
 interface AuthContextProps {
+	authOptions: components["schemas"]["response.AuthOptionsResponse"];
+	clearSession: () => void;
 	isAuthenticated: boolean;
 	isInitialized: boolean;
 	isLoading: boolean;
 	login: (email: string, password: string) => Promise<void>;
+	loginWithGitHub: (code: string, codeVerifier: string) => Promise<void>;
 	logout: () => void;
 	refreshAccessToken: () => Promise<string | null>;
 	register: (email: string, password: string) => Promise<void>;
@@ -29,11 +32,10 @@ const AUTH_SESSION_EXPIRED_EVENT = "auth:session-expired";
 
 const AuthContext = createContext<AuthContextProps | undefined>(undefined);
 
-const apiClient = createClient<paths>({
-	baseUrl: window.API_URL,
-});
-
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
+	const [authOptions, setAuthOptions] = useState<
+		components["schemas"]["response.AuthOptionsResponse"]
+	>({ github: false, passwordReset: false });
 	const [user, setUser] = useState<
 		components["schemas"]["response.UserResponse"] | null
 	>(null);
@@ -41,6 +43,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 	const [isLoading, setIsLoading] = useState(true);
 	const navigate = useNavigate();
 	const { toast } = useToast();
+
+	useEffect(() => {
+		const controller = new AbortController();
+		apiClient
+			.GET("/auth/options", { signal: controller.signal })
+			.then(({ data }) => {
+				if (data) setAuthOptions(data);
+			})
+			.catch(() => {
+				// The password form is available if optional providers cannot be loaded.
+			});
+		return () => controller.abort();
+	}, []);
 
 	const clearSessionState = () => {
 		setToken(null);
@@ -162,6 +177,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 		initializeAuth();
 	}, []);
 
+	const saveSession = (
+		session: components["schemas"]["response.LoginResponse"],
+		hasPassword: boolean,
+	) => {
+		setToken(session.accessToken);
+		setUser({ email: session.email, hasPassword, username: session.username });
+		localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, session.accessToken);
+		localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, session.refreshToken);
+	};
+
 	const login = async (email: string, password: string) => {
 		try {
 			const { data, error } = await apiClient.POST("/auth/login", {
@@ -178,15 +203,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 			}
 
 			if (data?.accessToken && data?.refreshToken) {
-				setToken(data.accessToken);
-				setUser({ email: data.email, username: data.username });
-				localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, data.accessToken);
-				localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, data.refreshToken);
+				saveSession(data, true);
 			}
 		} catch (error) {
 			console.error("Login failed", error);
 			throw error;
 		}
+	};
+
+	const loginWithGitHub = async (code: string, codeVerifier: string) => {
+		const { data, error } = await apiClient.POST("/auth/github/session", {
+			body: { code, codeVerifier },
+		});
+		if (!data) {
+			throw new Error(
+				typeof error?.message === "string"
+					? error.message
+					: "GitHub sign-in failed. Try again.",
+			);
+		}
+		saveSession(data, false);
 	};
 
 	const register = async (email: string, password: string) => {
@@ -226,10 +262,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 	return (
 		<AuthContext.Provider
 			value={{
+				authOptions,
+				clearSession: clearSessionState,
 				isAuthenticated: !!token,
 				isInitialized: token !== undefined,
 				isLoading,
 				login,
+				loginWithGitHub,
 				logout,
 				refreshAccessToken,
 				register,

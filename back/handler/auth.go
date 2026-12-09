@@ -26,6 +26,12 @@ var refreshSecret = []byte(config.Get().Auth.RefreshTokenSecret)
 // SetupAuthRoutes defines the authentication routes.
 func SetupAuthRoutes(app *fiber.App) {
 	group := app.Group("/auth")
+	group.Get("/options", getAuthOptions)
+	group.Get("/github", startGitHubLogin)
+	group.Get("/github/callback", githubCallback)
+	group.Post("/github/session", githubSession)
+	group.Post("/password/forgot", forgotPassword)
+	group.Post("/password/reset", resetPassword)
 	group.Post("/login", login)
 	group.Post("/refresh", refreshToken)
 	group.Post("/logout", logout)
@@ -76,31 +82,22 @@ func register(c *fiber.Ctx) error {
 		Password: hash,
 	}
 
-	// Generate the tokens
-	accessToken, err := generateToken(user.ID, jwtSecret, time.Minute*15)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"status": "error", "message": "Failed to generate access token"})
+	var session response.LoginResponse
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&user).Error; err != nil {
+			return err
+		}
+		var err error
+		session, err = issueSession(tx, &user)
+		return err
+	}); err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"status": "error", "message": "Couldn't create user"})
 	}
 
-	refreshToken, err := generateToken(user.ID, refreshSecret, time.Hour*24*7)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"status": "error", "message": "Failed to generate refresh token"})
-	}
-
-	// Store the refresh token
-	user.RefreshToken = refreshToken
-	if err := db.Create(&user).Error; err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"status": "error", "message": "Couldn't create user", "errors": err.Error()})
-	}
-
-	// Return the tokens directly
 	return c.JSON(response.RegisterResponse{
-		AccessToken:  accessToken,
-		RefreshToken: refreshToken,
-		User: response.UserResponse{
-			Username: user.Username,
-			Email:    user.Email,
-		},
+		AccessToken:  session.AccessToken,
+		RefreshToken: session.RefreshToken,
+		User:         authUser(user),
 	})
 }
 
@@ -155,6 +152,32 @@ func generateToken(userID string, secret []byte, duration time.Duration) (string
 	return token.SignedString(secret)
 }
 
+func issueSession(db *gorm.DB, user *model.User) (response.LoginResponse, error) {
+	accessToken, err := generateToken(user.ID, jwtSecret, 15*time.Minute)
+	if err != nil {
+		return response.LoginResponse{}, err
+	}
+	refreshToken, err := generateToken(user.ID, refreshSecret, 7*24*time.Hour)
+	if err != nil {
+		return response.LoginResponse{}, err
+	}
+	// A password reset may have happened since the credentials were checked.
+	result := db.Model(&model.User{}).Where("id = ? AND password = ?", user.ID, user.Password).
+		UpdateColumn("refresh_token", refreshToken)
+	if result.Error != nil {
+		return response.LoginResponse{}, result.Error
+	}
+	if result.RowsAffected != 1 {
+		return response.LoginResponse{}, gorm.ErrRecordNotFound
+	}
+	return response.LoginResponse{
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
+		Username:     user.Username,
+		Email:        user.Email,
+	}, nil
+}
+
 // @Summary		Log in a user
 // @Description	Logs in a user with the provided identity (email or username) and password.
 // @Tags			Auth
@@ -191,28 +214,14 @@ func login(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"status": "error", "message": "Invalid identity or password"})
 	}
 
-	// Generate tokens
-	accessToken, err := generateToken(userModel.ID, jwtSecret, time.Minute*15)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"status": "error", "message": "Failed to generate access token"})
+	session, err := issueSession(database.DB, userModel)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"status": "error", "message": "Invalid identity or password"})
 	}
-
-	refreshToken, err := generateToken(userModel.ID, refreshSecret, time.Hour*24*7)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"status": "error", "message": "Failed to generate refresh token"})
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"status": "error", "message": "Failed to create session"})
 	}
-
-	// Store the refresh token in the database
-	db := database.DB
-	userModel.RefreshToken = refreshToken
-	db.Save(userModel)
-
-	return c.JSON(response.LoginResponse{
-		AccessToken:  accessToken,
-		RefreshToken: refreshToken,
-		Username:     userModel.Username,
-		Email:        userModel.Email,
-	})
+	return c.JSON(session)
 }
 
 // @Summary		Refresh access token
@@ -276,17 +285,17 @@ func logout(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"status": "error", "message": "Invalid request"})
 	}
 
-	db := database.DB
-	var user model.User
-
-	// Check if the refresh token is valid in the database
-	if err := db.Where("refresh_token = ?", input.RefreshToken).First(&user).Error; err != nil {
+	if input.RefreshToken == "" {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"status": "error", "message": "Invalid refresh token"})
 	}
-
-	// Remove the refresh token
-	user.RefreshToken = ""
-	db.Save(&user)
+	result := database.DB.Model(&model.User{}).Where("refresh_token = ?", input.RefreshToken).
+		UpdateColumn("refresh_token", "")
+	if result.Error != nil {
+		return c.SendStatus(fiber.StatusInternalServerError)
+	}
+	if result.RowsAffected == 0 {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"status": "error", "message": "Invalid refresh token"})
+	}
 
 	return c.JSON(fiber.Map{"status": "success", "message": "User logged out"})
 }
@@ -311,9 +320,13 @@ func getCurrentUser(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"status": "error", "message": "User not found"})
 	}
 
-	// Retourner les infos utilisateur sans le mot de passe
-	return c.JSON(response.UserResponse{
-		Username: user.Username,
-		Email:    user.Email,
-	})
+	return c.JSON(authUser(user))
+}
+
+func authUser(user model.User) response.UserResponse {
+	return response.UserResponse{
+		Username:    user.Username,
+		Email:       user.Email,
+		HasPassword: user.Password != "",
+	}
 }

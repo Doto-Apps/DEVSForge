@@ -1,7 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { z } from "zod";
+import { GitHubSignInButton } from "@/components/github-sign-in-button";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -27,7 +28,8 @@ const loginSchema = z.object({
 });
 
 export const LoginForm = () => {
-	const { login } = useAuth();
+	const { authOptions, login } = useAuth();
+	const { state } = useLocation();
 	const isDevelopment =
 		import.meta.env.DEV && import.meta.env.MODE === "development";
 	const form = useForm({
@@ -57,6 +59,11 @@ export const LoginForm = () => {
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
+				{state?.passwordReset === true && (
+					<p className="mb-4 text-sm" role="status">
+						Password updated. Sign in with your new password.
+					</p>
+				)}
 				<Form {...form}>
 					<form className="space-y-6" onSubmit={form.handleSubmit(handleLogin)}>
 						<FormField
@@ -77,7 +84,17 @@ export const LoginForm = () => {
 							name="password"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel>Password</FormLabel>
+									<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+										<FormLabel>Password</FormLabel>
+										{authOptions.passwordReset && (
+											<Link
+												className="text-sm underline underline-offset-4"
+												to="/forgot-password"
+											>
+												Forgot your password?
+											</Link>
+										)}
+									</div>
 									<FormControl>
 										<Input {...field} placeholder="********" type="password" />
 									</FormControl>
@@ -90,6 +107,7 @@ export const LoginForm = () => {
 						</Button>
 					</form>
 				</Form>
+				<GitHubSignInButton />
 				<div className="mt-4 text-center text-sm">
 					Don&apos;t have an account?{" "}
 					<Link className="underline" to="/register">

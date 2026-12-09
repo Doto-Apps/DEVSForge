@@ -16,3 +16,8 @@ type LoginResponse struct {
 type RefreshResponse struct {
 	AccessToken string `json:"accessToken" validate:"required"`
 }
+
+type AuthOptionsResponse struct {
+	GitHub        bool `json:"github" validate:"required"`
+	PasswordReset bool `json:"passwordReset" validate:"required"`
+}

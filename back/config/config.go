@@ -41,6 +41,12 @@ type ServerConfig struct {
 type AuthConfig struct {
 	JWTSecret          string `env:"JWT_SECRET"`
 	RefreshTokenSecret string `env:"REFRESH_TOKEN_SECRET"`
+	FrontendURL        string `env:"AUTH_FRONTEND_URL"`
+	GitHubClientID     string `env:"GITHUB_CLIENT_ID"`
+	GitHubClientSecret string `env:"GITHUB_CLIENT_SECRET"`
+	GitHubCallbackURL  string `env:"GITHUB_CALLBACK_URL"`
+	ResendAPIKey       string `env:"RESEND_API_KEY"`
+	ResendFromEmail    string `env:"RESEND_FROM_EMAIL"`
 }
 
 type LogConfig struct {

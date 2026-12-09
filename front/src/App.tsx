@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactFlowProvider } from "@xyflow/react";
+import type { ComponentType } from "react";
 import { SidebarInset, SidebarProvider } from "./components/ui/sidebar";
 import "@xyflow/react/dist/base.css";
 import {
@@ -8,12 +9,15 @@ import {
 	Route,
 	BrowserRouter as Router,
 	Routes,
+	useLocation,
 } from "react-router-dom";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 import { DefaultLayout } from "@/layouts/defaultLayout";
 import { MinimalLayout } from "@/layouts/minimalLayout";
+import { GitHubCallback } from "@/pages/login/GitHubCallback";
 import { Login } from "@/pages/login/login";
+import { ForgotPassword, ResetPassword } from "@/pages/login/PasswordReset";
 import { Register } from "@/pages/register/register";
 import { AuthProvider, useAuth } from "@/providers/AuthProvider";
 
@@ -35,8 +39,24 @@ import { WebAppDeployment } from "./pages/webapp/WebAppDeployment";
 import { WebAppDeployments } from "./pages/webapp/WebAppDeployments";
 import { DnDProvider } from "./providers/DnDContext";
 
+const publicAuthPages: Record<string, ComponentType | undefined> = {
+	"/auth/github/callback": GitHubCallback,
+	"/forgot-password": ForgotPassword,
+	"/reset-password": ResetPassword,
+};
+
 const Main = () => {
 	const { isAuthenticated, isInitialized } = useAuth();
+	const PublicAuthPage = publicAuthPages[useLocation().pathname];
+	if (PublicAuthPage) {
+		return (
+			<MinimalLayout>
+				<div className="flex min-h-screen items-center justify-center px-4">
+					<PublicAuthPage />
+				</div>
+			</MinimalLayout>
+		);
+	}
 
 	if (!isInitialized) return null;
 

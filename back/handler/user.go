@@ -132,7 +132,9 @@ func patchUser(c *fiber.Ctx) error {
 
 	db.First(&user, id)
 	user.Fullname = uui.Names
-	db.Save(&user)
+	if err := db.Model(&user).Update("fullname", user.Fullname).Error; err != nil {
+		return c.SendStatus(fiber.StatusInternalServerError)
+	}
 
 	return c.JSON(user)
 }

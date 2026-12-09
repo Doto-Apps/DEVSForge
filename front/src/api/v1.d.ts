@@ -290,6 +290,222 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	"/auth/github": {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** Start GitHub sign-in */
+		get: {
+			parameters: {
+				query: {
+					/** @description SHA-256 PKCE challenge */
+					code_challenge: string;
+				};
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description Found */
+				302: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
+				/** @description Bad Request */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"*/*": {
+							[key: string]: unknown;
+						};
+					};
+				};
+				/** @description Service Unavailable */
+				503: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"*/*": {
+							[key: string]: unknown;
+						};
+					};
+				};
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	"/auth/github/callback": {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** Return to DEVSForge after GitHub authorization */
+		get: {
+			parameters: {
+				query: {
+					/** @description OAuth state */
+					state: string;
+					/** @description GitHub authorization code */
+					code?: string;
+				};
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description Found */
+				302: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	"/auth/github/session": {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** Complete GitHub sign-in */
+		post: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			/** @description GitHub authorization code and PKCE verifier */
+			requestBody: {
+				content: {
+					"application/json": components["schemas"]["request.GitHubLoginRequest"];
+				};
+			};
+			responses: {
+				/** @description OK */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"application/json": components["schemas"]["response.LoginResponse"];
+					};
+				};
+				/** @description Bad Request */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"application/json": {
+							[key: string]: unknown;
+						};
+					};
+				};
+				/** @description Unauthorized */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"application/json": {
+							[key: string]: unknown;
+						};
+					};
+				};
+				/** @description Conflict */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"application/json": {
+							[key: string]: unknown;
+						};
+					};
+				};
+				/** @description Unprocessable Entity */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"application/json": {
+							[key: string]: unknown;
+						};
+					};
+				};
+				/** @description Internal Server Error */
+				500: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"application/json": {
+							[key: string]: unknown;
+						};
+					};
+				};
+				/** @description Bad Gateway */
+				502: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"application/json": {
+							[key: string]: unknown;
+						};
+					};
+				};
+				/** @description Service Unavailable */
+				503: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"application/json": {
+							[key: string]: unknown;
+						};
+					};
+				};
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	"/auth/login": {
 		parameters: {
 			query?: never;
@@ -490,6 +706,175 @@ export interface paths {
 		};
 		put?: never;
 		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	"/auth/options": {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** Get available authentication options */
+		get: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description OK */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"application/json": components["schemas"]["response.AuthOptionsResponse"];
+					};
+				};
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	"/auth/password/forgot": {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** Request a password reset email */
+		post: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			/** @description Account email */
+			requestBody: {
+				content: {
+					"application/json": components["schemas"]["request.ForgotPasswordRequest"];
+				};
+			};
+			responses: {
+				/** @description Accepted */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
+				/** @description Bad Request */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"application/json": {
+							[key: string]: unknown;
+						};
+					};
+				};
+				/** @description Too Many Requests */
+				429: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"application/json": {
+							[key: string]: unknown;
+						};
+					};
+				};
+				/** @description Service Unavailable */
+				503: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"application/json": {
+							[key: string]: unknown;
+						};
+					};
+				};
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	"/auth/password/reset": {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** Reset a password using a single-use token */
+		post: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			/** @description Reset token and new password */
+			requestBody: {
+				content: {
+					"application/json": components["schemas"]["request.ResetPasswordRequest"];
+				};
+			};
+			responses: {
+				/** @description No Content */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
+				/** @description Bad Request */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"application/json": {
+							[key: string]: unknown;
+						};
+					};
+				};
+				/** @description Internal Server Error */
+				500: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						"application/json": {
+							[key: string]: unknown;
+						};
+					};
+				};
+			};
+		};
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -3573,8 +3958,6 @@ export interface components {
 			id?: string;
 			libraries?: components["schemas"]["model.Library"][];
 			modelTypes?: components["schemas"]["model.Model"][];
-			password: string;
-			refresh_token?: string;
 			updatedAt?: string;
 			username: string;
 		};
@@ -3622,6 +4005,9 @@ export interface components {
 			rootModelId?: string;
 			targetModelId: string;
 		};
+		"request.ForgotPasswordRequest": {
+			email: string;
+		};
 		"request.GenerateDiagramRequest": {
 			/** @example MyDiagram */
 			diagramName: string;
@@ -3664,6 +4050,10 @@ export interface components {
 			modelId: string;
 			name?: string;
 			userPrompt: string;
+		};
+		"request.GitHubLoginRequest": {
+			code: string;
+			codeVerifier: string;
 		};
 		"request.LibraryPatchRequest": {
 			description?: string;
@@ -3727,6 +4117,10 @@ export interface components {
 			password: string;
 			username: string;
 		};
+		"request.ResetPasswordRequest": {
+			password: string;
+			token: string;
+		};
 		"request.SimulationModelOverrideRequest": {
 			instanceModelId?: string;
 			overrideParams?: components["schemas"]["request.SimulationParameterOverrideRequest"][];
@@ -3765,6 +4159,10 @@ export interface components {
 		};
 		"response.AIProviderModelsResponse": {
 			models?: components["schemas"]["response.AIProviderModelResponse"][];
+		};
+		"response.AuthOptionsResponse": {
+			github: boolean;
+			passwordReset: boolean;
 		};
 		"response.Connection": {
 			from?: components["schemas"]["response.Endpoint"];
@@ -3932,6 +4330,7 @@ export interface components {
 		};
 		"response.UserResponse": {
 			email: string;
+			hasPassword?: boolean;
 			username: string;
 		};
 		"response.WebAppDeploymentResponse": {

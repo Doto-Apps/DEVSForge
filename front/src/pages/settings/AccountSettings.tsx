@@ -1,5 +1,6 @@
 import { Loader2, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { client } from "@/api/client";
 import type { components } from "@/api/v1";
 import NavHeader from "@/components/nav/nav-header";
@@ -21,6 +22,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/providers/AuthProvider";
 
 type Settings = components["schemas"]["response.UserAISettingsResponse"];
 type Connection = {
@@ -229,6 +231,7 @@ function ProviderFields({
 }
 
 export function AccountSettings() {
+	const { authOptions, user } = useAuth();
 	const { toast } = useToast();
 	const [settings, setSettings] = useState<Settings>();
 	const [generation, setGeneration] = useState<Connection>(empty);
@@ -385,6 +388,18 @@ export function AccountSettings() {
 						</CardContent>
 					</Card>
 				</div>
+				{authOptions.passwordReset && user?.hasPassword && (
+					<Card className="mt-5">
+						<CardHeader>
+							<CardTitle className="text-lg">Account password</CardTitle>
+						</CardHeader>
+						<CardContent>
+							<Button asChild variant="outline">
+								<Link to="/forgot-password">Change password</Link>
+							</Button>
+						</CardContent>
+					</Card>
+				)}
 			</main>
 		</div>
 	);

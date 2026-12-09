@@ -9,9 +9,9 @@ type User struct {
 	ID           string    `gorm:"primaryKey;default:uuid_generate_v4();<-:false" json:"id"`
 	Username     string    `gorm:"uniqueIndex" validate:"required,min=3,max=50" json:"username"`
 	Email        string    `gorm:"uniqueIndex" validate:"required,email" json:"email"`
-	Password     string    `validate:"required,min=6,max=50" json:"password"`
+	Password     string    `validate:"required,min=6,max=50" json:"-"`
 	Fullname     string    `json:"fullname"`
-	RefreshToken string    `json:"refresh_token"`
+	RefreshToken string    `json:"-"`
 	CreatedAt    time.Time `json:"createdAt"`
 	UpdatedAt    time.Time `json:"updatedAt"`
 	DeletedAt    time.Time `gorm:"index" json:"deletedAt"`
