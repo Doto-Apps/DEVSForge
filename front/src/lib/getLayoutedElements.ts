@@ -1,8 +1,8 @@
-import ELK, { type ElkNode } from "elkjs/lib/elk.bundled";
+import type { ELK, ElkNode } from "elkjs/lib/elk.bundled";
 import { DEFAULT_NODE_SIZE } from "@/constants";
 import type { ReactFlowInput } from "@/types";
 
-const elk = new ELK();
+let elk: ELK | undefined;
 const elkOptions: NonNullable<ElkNode["layoutOptions"]> = {
 	"elk.algorithm": "layered",
 	"elk.hierarchyHandling": "INCLUDE_CHILDREN",
@@ -83,6 +83,10 @@ export const getLayoutedElements = async (
 	};
 
 	// Générer la mise en page avec ELK
+	if (!elk) {
+		const { default: Elk } = await import("elkjs/lib/elk.bundled");
+		elk ??= new Elk();
+	}
 	const layoutedGraph = await elk.layout(graph);
 
 	// Aplatir les nœuds hiérarchisés après la mise en page
